@@ -68,7 +68,10 @@ class Vendor(Base):
         if not self.cert_in_clock_active or not self.cert_in_clock_started:
             return None
         now = datetime.now(timezone.utc)
-        elapsed = now - self.cert_in_clock_started
+        started_at = self.cert_in_clock_started
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=timezone.utc)
+        elapsed = now - started_at
         remaining_seconds = max(0, 6 * 3600 - elapsed.total_seconds())
         hours = int(remaining_seconds // 3600)
         minutes = int((remaining_seconds % 3600) // 60)
@@ -76,5 +79,5 @@ class Vendor(Base):
         return {
             "active": True,
             "remaining": f"{hours:02d}:{minutes:02d}:{seconds:02d}",
-            "startedAt": self.cert_in_clock_started.isoformat(),
+            "startedAt": started_at.isoformat(),
         }
