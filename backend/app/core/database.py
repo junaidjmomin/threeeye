@@ -8,8 +8,9 @@ from app.core.config import settings
 
 _is_pooler = "pooler.supabase" in settings.DATABASE_URL
 _is_testing = os.getenv("TESTING", "false").lower() == "true"
+_is_sqlite = "sqlite" in settings.DATABASE_URL
 
-if _is_testing:
+if _is_testing or _is_sqlite:
     engine = create_async_engine(
         settings.DATABASE_URL,
         echo=settings.DATABASE_ECHO,

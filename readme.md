@@ -859,6 +859,217 @@ FABRIC_CHAINCODE_NAME=risk-agent
 
 ---
 
+# 🧠 PHASE 2 FEATURES (Hackathon POC)
+
+This section documents the three advanced capabilities added in the Phase 2 hackathon sprint.
+
+---
+
+## ⚡ Feature 1 — Digital Twin Blast Radius Simulation
+
+**Route**: `/digital-twin` in the frontend sidebar (Advanced section)
+
+Simulate what happens when a vendor fails — instantly see which banking services, infrastructure components, and regulatory obligations are impacted using a **NetworkX-powered directed dependency graph**.
+
+### Architecture
+```
+mock_vendor_network.json  ←  18 nodes (7 vendors, 5 banking services, 3 infra, 3 regulatory)
+        │
+backend/services/digital_twin/
+  ├── dependency_graph.py    ← NetworkX DiGraph builder (LRU-cached at startup)
+  ├── blast_radius_engine.py ← BFS propagation + weighted criticality scoring
+  ├── simulation_service.py  ← Orchestration layer
+  └── schemas.py             ← Pydantic response models
+```
+
+### API Endpoints
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/digital-twin/vendors` | All vendor nodes for dropdown |
+| GET | `/api/v1/digital-twin/graph` | Full graph (nodes + edges) for D3 |
+| GET | `/api/v1/digital-twin/simulate/{vendor_id}` | Run blast radius simulation |
+
+### Sample Response — `GET /api/v1/digital-twin/simulate/acme_payments`
+```json
+{
+  "vendor": "Acme Payments Ltd.",
+  "vendor_id": "acme_payments",
+  "blast_radius": "CRITICAL",
+  "criticality_score": 100,
+  "impacted_systems": ["UPI Gateway", "Fraud Detection Engine", "KYC Verification APIs", "Core Banking Platform", "Mobile Banking App", "Redis Cache Cluster", "PostgreSQL Primary DB"],
+  "downstream_vendors": ["DataBridge Analytics"],
+  "regulatory_exposure": {
+    "cert_in_risk": "HIGH",
+    "dpdp_impact": "HIGH",
+    "rbi_reporting_risk": "HIGH"
+  },
+  "estimated_operational_degradation": "57%",
+  "propagation_hops": 4,
+  "total_nodes_affected": 10,
+  "simulation_timestamp": "2025-05-20T05:33:00.000Z"
+}
+```
+
+---
+
+## 📈 Feature 2 — 12-Month Predictive Failure Modeling
+
+**Route**: `/risk-forecast` in the frontend sidebar (Advanced section)
+
+LightGBM-powered 4-class vendor failure probability forecasting with explainable AI risk factor generation.
+
+### Architecture
+```
+backend/ml/predictive_failure/
+  ├── generate_synthetic_vendor_data.py  ← 500 synthetic vendor records
+  ├── feature_engineering.py            ← 13-feature normalised matrix
+  ├── train_model.py                    ← LightGBM classifier trainer
+  ├── predictor.py                      ← Lazy-loading singleton + heuristic fallback
+  ├── explainability.py                 ← Feature-importance risk factor generator
+  ├── synthetic_vendor_dataset.csv      ← Pre-generated training data
+  └── vendor_failure_model.pkl         ← Pre-trained model (committed to repo)
+```
+
+### Model Details
+| Property | Value |
+|----------|-------|
+| Algorithm | LightGBM Multiclass |
+| Classes | STABLE, WATCH, HIGH, CRITICAL |
+| Training set | 500 synthetic records (with forced HIGH/CRITICAL seeds) |
+| Features | 13 engineered features (SLA, cyber, compliance, incidents, etc.) |
+| Class weight | balanced (handles imbalance) |
+| Validation | 80/20 stratified split |
+
+### API Endpoints
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/predictive-risk/top-vendors` | Pre-scored top-risk vendors |
+| GET | `/api/v1/predictive-risk/forecast/{vendor_id}` | 12-month monthly projection |
+| POST | `/api/v1/predictive-risk/analyze` | On-demand vendor analysis |
+
+### Sample Response — `GET /api/v1/predictive-risk/top-vendors`
+```json
+[
+  {
+    "vendor_id": "acme_payments",
+    "vendor": "Acme Payments Ltd.",
+    "failure_probability": 0.993,
+    "projected_risk_band": "CRITICAL",
+    "confidence_score": 0.972,
+    "top_risk_factors": [
+      "Repeated SLA breaches (SLA score: 42/100)",
+      "Deteriorating cybersecurity posture (score: 28/100)",
+      "Compliance gaps identified (compliance score: 38/100)"
+    ],
+    "risk_narrative": "Acme Payments Ltd. is projected CRITICAL risk over the next 12 months...",
+    "model_used": "lightgbm"
+  }
+]
+```
+
+### Training the Model (One-Time Setup)
+```bash
+cd backend
+python -m ml.predictive_failure.train_model
+# Outputs: vendor_failure_model.pkl (committed to repo — no need to re-run for demos)
+```
+
+---
+
+## ☸️ Feature 3 — AWS Mumbai EKS Production Architecture
+
+See [`docs/eks-production-architecture.md`](docs/eks-production-architecture.md) for full detail.
+
+**Key highlights**:
+- Multi-AZ EKS cluster in `ap-south-1` (Mumbai) — RBI data residency compliant
+- Internal ALB (not internet-facing) + WAFv2 for banking-grade security
+- RDS Aurora PostgreSQL Multi-AZ + ElastiCache Redis Cluster mode
+- HPA: min 2 → max 12 pods, spread across 3 AZs via topologySpreadConstraints
+- External Secrets Operator → AWS Secrets Manager (no K8s secrets in git)
+- Dedicated `c5.2xlarge` ML node group for LightGBM scoring workers
+- LightGBM model loaded from S3 via init container on pod startup
+
+**Deploy to production**:
+```bash
+# Set real values in values-production.yaml (ECR registry, ACM cert ARN, domain)
+helm upgrade --install thirdeye deploy/helm/ \
+  -f deploy/helm/values-production.yaml \
+  -n thirdeye-production --create-namespace
+```
+
+---
+
+# 🚀 GETTING STARTED (Zero-Config Local Dev)
+
+No Docker required. SQLite-backed development mode.
+
+### Prerequisites
+- Python 3.10+ 
+- Node.js 18+
+
+### 1. Backend Setup
+```bash
+cd backend
+pip install -r requirements.txt
+
+# Database setup
+python -m alembic upgrade head
+python -m scripts.seed
+
+# Pre-train ML model (one-time — already committed to repo)
+python -m ml.predictive_failure.train_model
+
+# Start API
+uvicorn app.main:app --reload --port 8000
+# API docs: http://localhost:8000/docs
+```
+
+### 2. Frontend Setup
+```bash
+cd vendor-guardian
+npm install
+npm run dev
+# App: http://localhost:5173
+```
+
+### 3. Login
+```
+Email:    admin@thirdeye.io
+Password: thirdeye_admin
+```
+
+### 4. New Features Demo Flow
+1. Navigate to **Digital Twin** in the sidebar (Advanced section)
+2. Select `Acme Payments Ltd.` from the dropdown → Click `Simulate Failure`
+3. Watch the D3 force graph highlight impacted nodes in orange/red
+4. See blast radius analysis: CRITICAL severity, 10 nodes affected, regulatory exposure
+5. Navigate to **Risk Forecast** in the sidebar
+6. View LightGBM-powered 12-month failure probability trajectory for each vendor
+7. Click different vendors to see their AI-generated risk narratives and top risk factors
+
+### 5. API Endpoints Reference (Phase 2)
+```bash
+# Authentication first
+curl -X POST http://localhost:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@thirdeye.io","password":"thirdeye_admin"}'
+
+# Digital Twin
+curl http://localhost:8000/api/v1/digital-twin/vendors -H "Authorization: Bearer {token}"
+curl http://localhost:8000/api/v1/digital-twin/graph -H "Authorization: Bearer {token}"
+curl http://localhost:8000/api/v1/digital-twin/simulate/acme_payments -H "Authorization: Bearer {token}"
+
+# Predictive Risk
+curl http://localhost:8000/api/v1/predictive-risk/top-vendors -H "Authorization: Bearer {token}"
+curl http://localhost:8000/api/v1/predictive-risk/forecast/acme_payments -H "Authorization: Bearer {token}"
+curl -X POST http://localhost:8000/api/v1/predictive-risk/analyze \
+  -H "Authorization: Bearer {token}" \
+  -H "Content-Type: application/json" \
+  -d '{"vendor_name":"Test Vendor","sla_score":35,"cybersecurity_score":25}'
+```
+
+---
+
 # 🤝 CONTRIBUTING
 
 Third Eye is built to solve a real problem that affects the financial security of millions of Indians.  

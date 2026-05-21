@@ -1,0 +1,63 @@
+{
+  "nodes": [
+    {"id": "acme_payments", "name": "Acme Payments Ltd.", "type": "vendor", "criticality": 0.92, "risk_band": "critical", "category": "Payment Processing"},
+    {"id": "techserve_infra", "name": "TechServe Infrastructure", "type": "vendor", "criticality": 0.88, "risk_band": "critical", "category": "Cloud Infrastructure"},
+    {"id": "databridge", "name": "DataBridge Analytics", "type": "vendor", "criticality": 0.75, "risk_band": "high", "category": "Data Analytics"},
+    {"id": "cloudsec", "name": "CloudSec Systems", "type": "vendor", "criticality": 0.70, "risk_band": "high", "category": "Cybersecurity"},
+    {"id": "fintech_kyc", "name": "FinTech KYC Bureau", "type": "vendor", "criticality": 0.85, "risk_band": "watch", "category": "KYC / AML"},
+    {"id": "payswitch", "name": "PaySwitch India", "type": "vendor", "criticality": 0.80, "risk_band": "watch", "category": "Payment Switch"},
+    {"id": "auditpro", "name": "AuditPro Services", "type": "vendor", "criticality": 0.50, "risk_band": "stable", "category": "Audit & Compliance"},
+
+    {"id": "upi_gateway", "name": "UPI Gateway", "type": "banking_service", "criticality": 0.95, "risk_band": "stable", "category": "Payment Rail"},
+    {"id": "fraud_detection", "name": "Fraud Detection Engine", "type": "banking_service", "criticality": 0.90, "risk_band": "stable", "category": "Risk Engine"},
+    {"id": "kyc_api", "name": "KYC Verification APIs", "type": "banking_service", "criticality": 0.85, "risk_band": "stable", "category": "Compliance"},
+    {"id": "core_banking", "name": "Core Banking Platform", "type": "banking_service", "criticality": 0.99, "risk_band": "stable", "category": "Core System"},
+    {"id": "mobile_banking", "name": "Mobile Banking App", "type": "banking_service", "criticality": 0.75, "risk_band": "stable", "category": "Customer Channel"},
+
+    {"id": "aws_mumbai", "name": "AWS ap-south-1", "type": "infrastructure", "criticality": 0.80, "risk_band": "stable", "category": "Cloud Provider"},
+    {"id": "redis_cluster", "name": "Redis Cache Cluster", "type": "infrastructure", "criticality": 0.60, "risk_band": "stable", "category": "Cache Layer"},
+    {"id": "db_primary", "name": "PostgreSQL Primary DB", "type": "infrastructure", "criticality": 0.95, "risk_band": "stable", "category": "Data Layer"},
+
+    {"id": "rbi_reporting", "name": "RBI Reporting Obligation", "type": "regulatory_dependency", "criticality": 0.99, "risk_band": "stable", "category": "Regulatory"},
+    {"id": "certin_clock", "name": "CERT-In 6-Hour Clock", "type": "regulatory_dependency", "criticality": 0.99, "risk_band": "stable", "category": "Regulatory"},
+    {"id": "dpdp_obligation", "name": "DPDP Act Compliance", "type": "regulatory_dependency", "criticality": 0.90, "risk_band": "stable", "category": "Regulatory"}
+  ],
+  "edges": [
+    {"source": "acme_payments", "target": "upi_gateway", "weight": 0.95, "type": "direct"},
+    {"source": "acme_payments", "target": "fraud_detection", "weight": 0.80, "type": "direct"},
+    {"source": "acme_payments", "target": "databridge", "weight": 0.65, "type": "direct"},
+    {"source": "acme_payments", "target": "certin_clock", "weight": 0.90, "type": "regulatory"},
+    {"source": "acme_payments", "target": "dpdp_obligation", "weight": 0.75, "type": "regulatory"},
+
+    {"source": "techserve_infra", "target": "aws_mumbai", "weight": 0.90, "type": "direct"},
+    {"source": "techserve_infra", "target": "core_banking", "weight": 0.85, "type": "direct"},
+    {"source": "techserve_infra", "target": "redis_cluster", "weight": 0.70, "type": "direct"},
+    {"source": "techserve_infra", "target": "db_primary", "weight": 0.88, "type": "direct"},
+    {"source": "techserve_infra", "target": "rbi_reporting", "weight": 0.80, "type": "regulatory"},
+
+    {"source": "databridge", "target": "fraud_detection", "weight": 0.75, "type": "direct"},
+    {"source": "databridge", "target": "kyc_api", "weight": 0.60, "type": "indirect"},
+
+    {"source": "cloudsec", "target": "fraud_detection", "weight": 0.80, "type": "direct"},
+    {"source": "cloudsec", "target": "aws_mumbai", "weight": 0.50, "type": "indirect"},
+    {"source": "cloudsec", "target": "certin_clock", "weight": 0.85, "type": "regulatory"},
+
+    {"source": "fintech_kyc", "target": "kyc_api", "weight": 0.95, "type": "direct"},
+    {"source": "fintech_kyc", "target": "mobile_banking", "weight": 0.60, "type": "indirect"},
+    {"source": "fintech_kyc", "target": "dpdp_obligation", "weight": 0.85, "type": "regulatory"},
+
+    {"source": "payswitch", "target": "upi_gateway", "weight": 0.85, "type": "direct"},
+    {"source": "payswitch", "target": "acme_payments", "weight": 0.70, "type": "indirect"},
+
+    {"source": "upi_gateway", "target": "core_banking", "weight": 0.90, "type": "direct"},
+    {"source": "fraud_detection", "target": "core_banking", "weight": 0.75, "type": "direct"},
+    {"source": "kyc_api", "target": "mobile_banking", "weight": 0.70, "type": "direct"},
+
+    {"source": "core_banking", "target": "db_primary", "weight": 0.98, "type": "direct"},
+    {"source": "core_banking", "target": "rbi_reporting", "weight": 0.95, "type": "regulatory"},
+    {"source": "aws_mumbai", "target": "redis_cluster", "weight": 0.70, "type": "direct"},
+    {"source": "aws_mumbai", "target": "db_primary", "weight": 0.80, "type": "direct"},
+
+    {"source": "auditpro", "target": "rbi_reporting", "weight": 0.70, "type": "regulatory"}
+  ]
+}
