@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     # Database
-    DATABASE_URL: str = "postgresql+asyncpg://postgres:password@localhost:5432/thirdeye"
+    DATABASE_URL: str = "postgresql+asyncpg://thirdeye:thirdeye_dev@localhost:5432/thirdeye"
     DATABASE_ECHO: bool = False
 
     # Redis

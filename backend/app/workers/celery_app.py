@@ -62,7 +62,14 @@ celery_app.conf.beat_schedule = {
         "task": "tasks.ingest_hibp",
         "schedule": crontab(hour=1, minute=0),
     },
+    "ingest-mca21-every-12h": {
+        "task": "tasks.ingest_mca21",
+        "schedule": crontab(hour="*/12", minute=5),
+    },
 }
 
-# Auto-discover tasks
+# Register task modules on worker/beat startup
 celery_app.autodiscover_tasks(["app.workers"])
+import app.workers.alert_tasks  # noqa: E402, F401
+import app.workers.ingest_tasks  # noqa: E402, F401
+import app.workers.score_tasks  # noqa: E402, F401

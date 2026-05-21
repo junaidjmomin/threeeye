@@ -1,16 +1,15 @@
-"""
-News feed connector — Google News RSS / NewsAPI.
-
-Searches for each vendor name in recent news and returns raw articles.
-"""
+"""News feed connector — Google News RSS / NewsAPI."""
 from __future__ import annotations
 
 import logging
 import urllib.parse
+import xml.etree.ElementTree as ElementTree
 from datetime import datetime, timezone
-from typing import Any
+from email.utils import parsedate_to_datetime
 
 from app.ingest.connectors.base import BaseConnector, RawSignal
+from app.ingest.entity_context import VendorEntityRecord
+from app.ingest.http_client import fetch_json, fetch_text
 
 logger = logging.getLogger(__name__)
 
@@ -22,44 +21,40 @@ class NewsFeedConnector(BaseConnector):
     source_name = "news_feed"
     _rate_limit_seconds = 30.0
 
-    async def fetch(self, vendor_names: list[str]) -> list[RawSignal]:
-        signals: list[RawSignal] = []
+    async def fetch(self, entities: list[VendorEntityRecord]) -> list[RawSignal]:
         if self.api_key:
-            signals.extend(await self._fetch_newsapi(vendor_names))
-        else:
-            signals.extend(await self._fetch_google_rss(vendor_names))
-        return signals
+            return await self._fetch_newsapi(entities)
+        return await self._fetch_google_rss(entities)
 
-    async def _fetch_newsapi(self, vendor_names: list[str]) -> list[RawSignal]:
-        try:
-            import httpx  # type: ignore[import]
-        except ImportError:
-            logger.warning("httpx not installed — skipping NewsAPI fetch")
-            return []
-
+    async def _fetch_newsapi(self, entities: list[VendorEntityRecord]) -> list[RawSignal]:
         signals: list[RawSignal] = []
-        query = " OR ".join(f'"{name}"' for name in vendor_names[:5])  # NewsAPI has query limit
+        names: list[str] = []
+        for e in entities[:5]:
+            names.extend(e.search_names[:1])
+        query = " OR ".join(f'"{name}"' for name in names[:5])
 
         try:
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.get(
-                    NEWS_API_URL,
-                    params={
-                        "q": query,
-                        "apiKey": self.api_key,
-                        "language": "en",
-                        "sortBy": "publishedAt",
-                        "pageSize": 20,
-                    },
-                )
-                resp.raise_for_status()
-                data = resp.json()
+            data = await fetch_json(
+                NEWS_API_URL,
+                params={
+                    "q": query,
+                    "apiKey": self.api_key,
+                    "language": "en",
+                    "sortBy": "publishedAt",
+                    "pageSize": 20,
+                },
+            )
         except Exception as exc:
             logger.error("NewsAPI fetch error: %s", exc)
             return []
 
+        from app.ingest.entity_match import match_vendor_in_text
+
         for article in data.get("articles", []):
-            text = f"{article.get('title', '')} {article.get('description', '')} {article.get('content', '')}"
+            text = (
+                f"{article.get('title', '')} {article.get('description', '')} "
+                f"{article.get('content', '')}"
+            ).strip()
             published = None
             if pub := article.get("publishedAt"):
                 try:
@@ -67,60 +62,46 @@ class NewsFeedConnector(BaseConnector):
                 except ValueError:
                     pass
 
-            vendor_hint = next(
-                (name for name in vendor_names if name.lower() in text.lower()), None
-            )
             signals.append(RawSignal(
                 source=self.source_name,
-                raw_text=text.strip(),
+                raw_text=text,
                 url=article.get("url"),
                 published_at=published,
-                vendor_hint=vendor_hint,
-                extra={"title": article.get("title", ""), "source": article.get("source", {})},
+                vendor_hint=match_vendor_in_text(text, entities),
+                extra={"title": article.get("title", "")},
             ))
 
         return signals
 
-    async def _fetch_google_rss(self, vendor_names: list[str]) -> list[RawSignal]:
-        try:
-            import xml.etree.ElementTree as ET  # noqa: N817
-
-            import httpx  # type: ignore[import]
-        except ImportError:
-            logger.warning("httpx not installed — skipping Google RSS fetch")
-            return []
-
+    async def _fetch_google_rss(self, entities: list[VendorEntityRecord]) -> list[RawSignal]:
         signals: list[RawSignal] = []
 
-        for vendor_name in vendor_names[:10]:  # limit to 10 vendors per run
-            query = urllib.parse.quote(f'"{vendor_name}" risk breach fraud')
+        for entity in entities[:10]:
+            search_name = entity.search_names[0] if entity.search_names else entity.display_name
+            query = urllib.parse.quote(f'"{search_name}" risk breach fraud')
             url = GOOGLE_NEWS_RSS.format(query=query)
             try:
-                async with httpx.AsyncClient(timeout=10) as client:
-                    resp = await client.get(url)
-                    resp.raise_for_status()
-                    root = ET.fromstring(resp.text)
-                    items = root.findall(".//item")
-                    for item in items[:5]:
-                        title = item.findtext("title") or ""
-                        desc = item.findtext("description") or ""
-                        link = item.findtext("link") or ""
-                        pub_str = item.findtext("pubDate") or ""
-                        published: Any = None
-                        if pub_str:
-                            try:
-                                from email.utils import parsedate_to_datetime
-                                published = parsedate_to_datetime(pub_str).replace(tzinfo=timezone.utc)
-                            except Exception:
-                                pass
-                        signals.append(RawSignal(
-                            source=self.source_name,
-                            raw_text=f"{title} {desc}".strip(),
-                            url=link,
-                            published_at=published,
-                            vendor_hint=vendor_name,
-                        ))
+                body = await fetch_text(url, timeout=15)
+                root = ElementTree.fromstring(body)
+                for item in root.findall(".//item")[:5]:
+                    title = item.findtext("title") or ""
+                    desc = item.findtext("description") or ""
+                    link = item.findtext("link") or ""
+                    pub_str = item.findtext("pubDate") or ""
+                    published = None
+                    if pub_str:
+                        try:
+                            published = parsedate_to_datetime(pub_str).replace(tzinfo=timezone.utc)
+                        except Exception:
+                            pass
+                    signals.append(RawSignal(
+                        source=self.source_name,
+                        raw_text=f"{title} {desc}".strip(),
+                        url=link,
+                        published_at=published,
+                        vendor_hint=entity.display_name,
+                    ))
             except Exception as exc:
-                logger.debug("Google RSS error for %s: %s", vendor_name, exc)
+                logger.warning("Google RSS error for %s: %s", search_name, exc)
 
         return signals

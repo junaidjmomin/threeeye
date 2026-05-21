@@ -28,6 +28,9 @@ else:
 
 async_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
+# Alias used by ingest runner and Celery workers
+AsyncSessionLocal = async_session_factory
+
 
 class Base(DeclarativeBase):
     pass

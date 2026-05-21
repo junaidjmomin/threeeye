@@ -73,9 +73,9 @@ async def _rescore_vendor_async(vendor_id: str) -> None:
         signal_dicts = [
             {
                 "parsed_dimension": s.parsed_dimension,
-                "parsed_severity": s.parsed_severity,
-                "signal_type": s.signal_type,
-                "summary": s.summary,
+                "parsed_severity": s.parsed_severity or 5,
+                "signal_type": s.signal_type or "UNKNOWN",
+                "summary": s.parsed_summary,
                 "days_ago": (datetime.now(timezone.utc) - s.created_at).days
                 if s.created_at else 0,
             }
@@ -87,13 +87,15 @@ async def _rescore_vendor_async(vendor_id: str) -> None:
             "tier": vendor.tier,
             "composite_score": vendor.composite_score,
             "cert_in_clock_active": vendor.cert_in_clock_active,
-            **{
-                dim: getattr(vendor, dim, 50)
-                for dim in [
-                    "cybersecurity", "regulatory", "operational", "newsLegal",
-                    "financialHealth", "dataPrivacy", "concentration", "esg", "fourthParty",
-                ]
-            },
+            "cybersecurity": vendor.score_cybersecurity,
+            "regulatory": vendor.score_regulatory,
+            "operational": vendor.score_operational,
+            "newsLegal": vendor.score_news_legal,
+            "financialHealth": vendor.score_financial_health,
+            "dataPrivacy": vendor.score_data_privacy,
+            "concentration": vendor.score_concentration,
+            "esg": vendor.score_esg,
+            "fourthParty": vendor.score_fourth_party,
         }
 
         # 3. Build features and ML-score each dimension
@@ -122,10 +124,21 @@ async def _rescore_vendor_async(vendor_id: str) -> None:
 
         cert_in_active = any(r.action == "ACTIVATE_CERT_IN_CLOCK" for r in rule_results)
 
-        # 7. Update vendor
+        dim_attr_map = {
+            "cybersecurity": "score_cybersecurity",
+            "regulatory": "score_regulatory",
+            "operational": "score_operational",
+            "newsLegal": "score_news_legal",
+            "financialHealth": "score_financial_health",
+            "dataPrivacy": "score_data_privacy",
+            "concentration": "score_concentration",
+            "esg": "score_esg",
+            "fourthParty": "score_fourth_party",
+        }
         for dim, score in dim_scores.items():
-            if hasattr(vendor, dim):
-                setattr(vendor, dim, score)
+            attr = dim_attr_map.get(dim)
+            if attr:
+                setattr(vendor, attr, score)
         vendor.previous_score = old_composite
         vendor.composite_score = new_composite
         vendor.risk_band = new_band
@@ -134,17 +147,19 @@ async def _rescore_vendor_async(vendor_id: str) -> None:
             vendor.cert_in_clock_started = datetime.now(timezone.utc)
         vendor.updated_at = datetime.now(timezone.utc)
 
-        # 8. Write audit log
+        top_rule = rule_results[0] if rule_results else None
         audit = ScoreAuditLog(
             vendor_id=vendor_id,
-            composite_score=new_composite,
-            risk_band=new_band,
-            dimension_scores=dim_scores,
-            rule_results=[
-                {"action": r.action, "citation": r.citation, "rationale": r.rationale}
-                for r in rule_results
-            ],
-            scored_at=datetime.now(timezone.utc),
+            old_composite=old_composite,
+            new_composite=new_composite,
+            old_band=old_band,
+            new_band=new_band,
+            trigger_signal="rescore_vendor",
+            model_version="ml_v1",
+            rule_activated=top_rule.action if top_rule else None,
+            regulatory_citation=top_rule.citation if top_rule else None,
+            recommended_action=top_rule.rationale if top_rule else None,
+            actor="system",
         )
         session.add(audit)
         await session.commit()

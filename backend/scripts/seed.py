@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.core.database import engine, async_session_factory, Base
 from app.core.security import hash_password
 from app.models import *  # noqa: F401, F403
+from app.models.vendor_entity import VendorEntity
 
 
 VENDORS = [
@@ -312,6 +313,89 @@ CONSORTIUM_SIGNALS = [
     {"signal_type": "CVE_CRITICAL", "dimension": "Cybersecurity", "vendor_hash": "sha256:d1e2f3a4b5c6", "severity": "high", "cert_in_relevant": True, "received_at": datetime(2024, 3, 2, 9, 45, tzinfo=timezone.utc)},
 ]
 
+VENDOR_ENTITIES = [
+    {
+        "vendor_id": "v001",
+        "legal_name": "Acme Payments Limited",
+        "aliases": ["Acme Payments", "Acme Pay"],
+        "domain": "acmepayments.in",
+        "cin": "U72900MH2010PLC204891",
+        "product_keywords": ["Acme Payments", "payment switch", "UPI"],
+    },
+    {
+        "vendor_id": "v002",
+        "legal_name": "TechServe Infrastructure Private Limited",
+        "aliases": ["TechServe", "TechServe Infra"],
+        "domain": "techserveinfra.com",
+        "cin": "U62099KA2012PTC065432",
+        "product_keywords": ["TechServe", "cloud infrastructure"],
+    },
+    {
+        "vendor_id": "v003",
+        "legal_name": "DataBridge Analytics Private Limited",
+        "aliases": ["DataBridge", "Data Bridge Analytics"],
+        "domain": "databridge.io",
+        "cin": "U74999MH2015PTC268901",
+        "product_keywords": ["DataBridge", "KYC", "AML bureau"],
+    },
+    {
+        "vendor_id": "v004",
+        "legal_name": "CloudSec Systems India Private Limited",
+        "aliases": ["CloudSec", "Cloud Sec Systems"],
+        "domain": "cloudsec.in",
+        "cin": "U72900DL2014PTC272145",
+        "product_keywords": ["CloudSec", "SOC", "firewall"],
+    },
+    {
+        "vendor_id": "v005",
+        "legal_name": "FinCore Banking Solutions Limited",
+        "aliases": ["FinCore", "FinCore Banking"],
+        "domain": "fincorebanking.com",
+        "cin": "U65100TN2011PLC081234",
+        "product_keywords": ["FinCore", "core banking"],
+    },
+    {
+        "vendor_id": "v006",
+        "legal_name": "SecureAuth India Private Limited",
+        "aliases": ["SecureAuth"],
+        "domain": "secureauth.in",
+        "cin": "U72900KA2016PTC092341",
+        "product_keywords": ["SecureAuth", "IAM", "identity"],
+    },
+    {
+        "vendor_id": "v007",
+        "legal_name": "PaySwitch Pro Technologies Limited",
+        "aliases": ["PaySwitch", "Pay Switch Pro"],
+        "domain": "payswitchpro.com",
+        "cin": "U74999MH2018PLC312456",
+        "product_keywords": ["PaySwitch", "payment gateway"],
+    },
+    {
+        "vendor_id": "v008",
+        "legal_name": "ATM Networks India Limited",
+        "aliases": ["ATM Networks", "ATMN India"],
+        "domain": "atmnetworks.in",
+        "cin": "U62099MH2009PLC189234",
+        "product_keywords": ["ATM Networks", "ATM operations"],
+    },
+    {
+        "vendor_id": "v009",
+        "legal_name": "DataVault Storage Services Private Limited",
+        "aliases": ["DataVault", "Data Vault"],
+        "domain": "datavault.co.in",
+        "cin": "U63090MH2013PTC245678",
+        "product_keywords": ["DataVault", "data center"],
+    },
+    {
+        "vendor_id": "v010",
+        "legal_name": "ComplianceFirst Regulatory Solutions Private Limited",
+        "aliases": ["ComplianceFirst", "Compliance First"],
+        "domain": "compliancefirst.in",
+        "cin": "U74999DL2017PTC321098",
+        "product_keywords": ["ComplianceFirst", "regulatory reporting"],
+    },
+]
+
 REPORTS = [
     {"title": "Vendor Risk Summary — Board Paper Q1 2024", "report_type": "board_paper", "regulation": "RBI", "status": "ready", "generated_at": datetime(2024, 3, 4, tzinfo=timezone.utc)},
     {"title": "Material Outsourcing Register", "report_type": "regulatory_register", "regulation": "RBI", "status": "ready", "generated_at": datetime(2024, 3, 3, tzinfo=timezone.utc)},
@@ -354,6 +438,10 @@ async def seed():
         # Vendors — must flush before FK-dependent tables
         for v_data in VENDORS:
             session.add(Vendor(**v_data))
+        await session.flush()
+
+        for e_data in VENDOR_ENTITIES:
+            session.add(VendorEntity(**e_data))
         await session.flush()
 
         # Alerts (FK → vendors)

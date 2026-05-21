@@ -7,6 +7,9 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
 from app.ingest.connectors.base import BaseConnector, RawSignal
+from app.ingest.entity_context import VendorEntityRecord
+from app.ingest.entity_match import match_vendor_in_text
+from app.ingest.http_client import fetch_text
 
 logger = logging.getLogger(__name__)
 
@@ -17,18 +20,10 @@ class CertInConnector(BaseConnector):
     source_name = "cert_in"
     _rate_limit_seconds = 3600.0
 
-    async def fetch(self, vendor_names: list[str]) -> list[RawSignal]:
+    async def fetch(self, entities: list[VendorEntityRecord]) -> list[RawSignal]:
         try:
-            import httpx  # type: ignore[import]
-        except ImportError:
-            logger.warning("httpx not installed — skipping CERT-In fetch")
-            return []
-
-        try:
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.get(CERT_IN_RSS)
-                resp.raise_for_status()
-                root = ElementTree.fromstring(resp.text)
+            body = await fetch_text(CERT_IN_RSS, timeout=15)
+            root = ElementTree.fromstring(body)
         except Exception as exc:
             logger.error("CERT-In RSS error: %s", exc)
             return []
@@ -48,16 +43,12 @@ class CertInConnector(BaseConnector):
                     pass
 
             text = f"CERT-In Advisory: {title}. {desc}"
-            vendor_hint = next(
-                (name for name in vendor_names if name.lower() in text.lower()), None
-            )
-
             signals.append(RawSignal(
                 source=self.source_name,
                 raw_text=text.strip(),
                 url=link,
                 published_at=published,
-                vendor_hint=vendor_hint,
+                vendor_hint=match_vendor_in_text(text, entities),
                 extra={"advisory_type": "cert_in"},
             ))
 

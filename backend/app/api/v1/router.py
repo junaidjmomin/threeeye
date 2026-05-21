@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import alerts, auth, compliance, consortium, dashboard, reports, risk_trends, vendors, workflows
+from app.api.v1 import alerts, auth, compliance, consortium, dashboard, ingest, reports, risk_trends, vendors, workflows
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -13,3 +13,4 @@ api_router.include_router(compliance.router, prefix="/compliance", tags=["compli
 api_router.include_router(reports.router, prefix="/reports", tags=["reports"])
 api_router.include_router(consortium.router, prefix="/consortium", tags=["consortium"])
 api_router.include_router(risk_trends.router, prefix="/risk-trends", tags=["risk-trends"])
+api_router.include_router(ingest.router, prefix="/ingest", tags=["ingest"])
