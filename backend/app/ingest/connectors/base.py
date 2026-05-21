@@ -4,7 +4,10 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
+
+if TYPE_CHECKING:
+    from app.ingest.entity_context import VendorEntityRecord
 
 
 @dataclass
@@ -32,11 +35,8 @@ class BaseConnector(ABC):
         self.base_url = base_url
 
     @abstractmethod
-    async def fetch(self, vendor_names: list[str]) -> list[RawSignal]:
-        """
-        Fetch raw signals for the given vendor names.
-        Returns list of RawSignal objects.
-        """
+    async def fetch(self, entities: list["VendorEntityRecord"]) -> list[RawSignal]:
+        """Fetch raw signals for the given vendor entities."""
         ...
 
     async def __aenter__(self) -> "BaseConnector":

@@ -5,9 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.score_audit_log import ScoreAuditLog
+from app.models.signal import Signal
 from app.models.user import User
 from app.models.vendor import Vendor
+from app.schemas.analysis import VendorAnalysisResponse
+from app.schemas.signal import SignalResponse
 from app.schemas.vendor import VendorCreateRequest, VendorResponse, VendorUpdateRequest
+from app.services.vendor_analysis_service import analyze_vendor
 from app.services.vendor_service import get_all_vendors, get_vendor_by_id, vendor_to_response
 
 router = APIRouter()
@@ -82,7 +86,64 @@ async def trigger_rescore(
     vendor = await get_vendor_by_id(db, vendor_id)
     if vendor is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor not found")
+    from app.workers.score_tasks import rescore_vendor
+
+    rescore_vendor.delay(vendor_id)
     return {"message": "Rescore queued", "vendorId": vendor_id}
+
+
+@router.post("/{vendor_id}/analyze", response_model=VendorAnalysisResponse)
+async def analyze_vendor_endpoint(
+    vendor_id: str,
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """Live scrape 3 indicators → parse → persist signals → update score."""
+    vendor = await get_vendor_by_id(db, vendor_id)
+    if vendor is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor not found")
+    try:
+        return await analyze_vendor(db, vendor_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/{vendor_id}/signals", response_model=list[SignalResponse])
+async def list_vendor_signals(
+    vendor_id: str,
+    limit: int = 50,
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    vendor = await get_vendor_by_id(db, vendor_id)
+    if vendor is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor not found")
+
+    result = await db.execute(
+        select(Signal)
+        .where(Signal.vendor_id == vendor_id)
+        .order_by(Signal.created_at.desc())
+        .limit(limit)
+    )
+    signals = result.scalars().all()
+    return [
+        SignalResponse(
+            id=s.id,
+            vendorId=s.vendor_id,
+            source=s.source,
+            sourceUrl=s.source_url,
+            rawText=s.raw_text,
+            parsedDimension=s.parsed_dimension,
+            parsedSeverity=s.parsed_severity,
+            parsedSummary=s.parsed_summary,
+            signalType=s.signal_type,
+            regulatoryFlag=s.regulatory_flag,
+            confidence=s.confidence,
+            isProcessed=s.is_processed,
+            createdAt=s.created_at,
+        )
+        for s in signals
+    ]
 
 
 @router.get("/{vendor_id}/history")

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -20,7 +20,9 @@ class Signal(Base):
     parsed_dimension: Mapped[str | None] = mapped_column(String, nullable=True)
     parsed_severity: Mapped[int | None] = mapped_column(Integer, nullable=True)
     parsed_summary: Mapped[str | None] = mapped_column(String, nullable=True)
+    signal_type: Mapped[str | None] = mapped_column(String, nullable=True)
     regulatory_flag: Mapped[str | None] = mapped_column(String, nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
     is_processed: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     llm_model_used: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
