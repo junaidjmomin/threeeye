@@ -1,23 +1,90 @@
 # Production overrides — AWS ap-south-1 (Mumbai) for RBI data residency
-namespace: thirdeye-prod
+# Apply with: helm upgrade --install thirdeye ./deploy/helm \
+#   -f deploy/helm/values-production.yaml \
+#   -n thirdeye-production --create-namespace
 
+namespace: thirdeye-production
+
+# ── Replica counts ────────────────────────────────────────────────────────
+# Multi-AZ: backend and scoring workers distributed across 3 AZs in ap-south-1
 replicaCount:
-  backend: 3
+  backend: 3          # Spread across ap-south-1a, 1b, 1c via topologySpreadConstraints
   frontend: 2
-  celeryScoring: 2
-  celeryAlerts: 1
-  celeryDefault: 1
-  celeryBeat: 1  # singleton
+  celeryScoring: 3    # One per AZ for SLA resilience
+  celeryAlerts: 2
+  celeryDefault: 2
+  celeryBeat: 1       # Singleton — must NOT scale (prevents duplicate beat schedules)
 
+# ── Container images (ECR, ap-south-1 registry) ──────────────────────────
+image:
+  registry: "123456789012.dkr.ecr.ap-south-1.amazonaws.com"  # replace with real ECR registry
+  backend:
+    repository: thirdeye/backend
+    tag: "1.0.0"      # Use immutable tags in production — never :latest
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: thirdeye/frontend
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+
+# ── Autoscaling (HPA) ─────────────────────────────────────────────────────
 autoscaling:
   enabled: true
-  minReplicas: 2
-  maxReplicas: 10
-  targetCPUUtilizationPercentage: 70
+  minReplicas: 2       # Minimum 2 for HA across AZs
+  maxReplicas: 12
+  targetCPUUtilizationPercentage: 65  # Slightly more aggressive for banking SLAs
+  targetMemoryUtilizationPercentage: 75
 
+# ── Resource limits (production-grade) ───────────────────────────────────
+resources:
+  backend:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  frontend:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  celery:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+  # ML workers need more memory for LightGBM model loading
+  celeryScoring:
+    requests:
+      cpu: 750m
+      memory: 2Gi
+    limits:
+      cpu: 3000m
+      memory: 4Gi
+
+# ── Ingress (AWS ALB — private, internal only per RBI guidelines) ─────────
 ingress:
+  enabled: true
+  className: alb
+  annotations:
+    kubernetes.io/ingress.class: alb
+    # Internal-only ALB — no public internet exposure (RBI compliance)
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:ap-south-1:123456789012:certificate/PLACEHOLDER"
+    # WAF for banking-grade request filtering
+    alb.ingress.kubernetes.io/wafv2-acl-arn: "arn:aws:wafv2:ap-south-1:123456789012:regional/webacl/thirdeye-prod/PLACEHOLDER"
+    # Access logging to S3 for audit trail
+    alb.ingress.kubernetes.io/load-balancer-attributes: "access_logs.s3.enabled=true,access_logs.s3.bucket=thirdeye-alb-logs-prod,access_logs.s3.prefix=thirdeye"
   hosts:
-    - host: app.thirdeye.bank  # replace with production domain
+    - host: app.thirdeye.bank  # Replace with production domain (internal DNS)
       paths:
         - path: /api
           pathType: Prefix
@@ -29,18 +96,75 @@ ingress:
           pathType: Prefix
           service: frontend
 
-resources:
+# ── AWS-specific production settings ─────────────────────────────────────
+aws:
+  region: ap-south-1
+  # RDS Aurora PostgreSQL (Multi-AZ, encrypted at rest with KMS)
+  rds:
+    endpoint: "thirdeye-prod.cluster-xxxxx.ap-south-1.rds.amazonaws.com"
+    port: 5432
+    dbName: thirdeye
+  # ElastiCache Redis (cluster mode, Multi-AZ)
+  elasticache:
+    endpoint: "thirdeye-prod.xxxxx.ng.0001.aps1.cache.amazonaws.com"
+    port: 6379
+  # S3 buckets (server-side encryption enabled, versioning on)
+  s3:
+    reportsBucket: thirdeye-reports-prod-ap-south-1
+    modelsBucket: thirdeye-models-prod-ap-south-1
+    logsBucket: thirdeye-alb-logs-prod
+  # ECR lifecycle: keep last 10 images, expire untagged after 1 day
+  ecr:
+    lifecyclePolicyEnabled: true
+  # EKS node groups
+  eks:
+    nodeGroups:
+      - name: thirdeye-general
+        instanceType: m5.xlarge
+        minSize: 3
+        maxSize: 9
+        availabilityZones: ["ap-south-1a", "ap-south-1b", "ap-south-1c"]
+      - name: thirdeye-ml
+        instanceType: c5.2xlarge   # Compute-optimized for LightGBM scoring
+        minSize: 1
+        maxSize: 4
+        labels:
+          workload: ml-scoring
+
+# ── Environment variables (all secrets injected via External Secrets Operator)
+# Source: AWS Secrets Manager (thirdeye/production/*)
+env:
+  DATABASE_URL: ""            # ESO → thirdeye/production/database-url
+  REDIS_URL: ""               # ESO → thirdeye/production/redis-url
+  SECRET_KEY: ""              # ESO → thirdeye/production/jwt-secret-key
+  LLM_PROVIDER: "anthropic"
+  ANTHROPIC_API_KEY: ""       # ESO → thirdeye/production/anthropic-api-key
+  CORS_ORIGINS: "https://app.thirdeye.bank"
+  AWS_REGION: "ap-south-1"
+  S3_BUCKET_REPORTS: "thirdeye-reports-prod-ap-south-1"
+  S3_BUCKET_MODELS: "thirdeye-models-prod-ap-south-1"
+  # Phase 2 — Digital Twin + Predictive Risk feature flags
+  DIGITAL_TWIN_ENABLED: "true"
+  PREDICTIVE_RISK_ENABLED: "true"
+  LIGHTGBM_MODEL_PATH: "/app/ml/predictive_failure/vendor_failure_model.pkl"
+
+# ── Pod disruption budgets ─────────────────────────────────────────────────
+podDisruptionBudget:
   backend:
-    requests:
-      cpu: 500m
-      memory: 1Gi
-    limits:
-      cpu: 2000m
-      memory: 2Gi
-  celery:
-    requests:
-      cpu: 500m
-      memory: 1Gi
-    limits:
-      cpu: 2000m
-      memory: 2Gi
+    minAvailable: 2    # Always keep 2 pods up during rolling updates
+  celeryScoring:
+    minAvailable: 1
+
+# ── Topology spread (spread pods across AZs) ──────────────────────────────
+topologySpreadConstraints:
+  enabled: true
+  maxSkew: 1
+  topologyKey: topology.kubernetes.io/zone
+
+# ── Security context ──────────────────────────────────────────────────────
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+
