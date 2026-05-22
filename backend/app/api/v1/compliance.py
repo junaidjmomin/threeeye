@@ -139,13 +139,33 @@ async def refresh_compliance(
                 if gap_msg not in gap_messages[regulation]:
                     gap_messages[regulation].append(gap_msg)
 
-    # 3. Compute new scores and upsert ComplianceStatus rows
+    # 3. Compute scores from real vendor dimension averages + rule trigger penalties
     now = datetime.now(timezone.utc)
     refreshed: list[ComplianceResponse] = []
 
+    # Derive per-regulation baselines from actual vendor dimension scores
+    def _avg(values: list) -> int:
+        clean = [v for v in values if v is not None]
+        return int(sum(clean) / len(clean)) if clean else 50
+
+    reg_baselines: dict[str, int] = {
+        "RBI IT Outsourcing Directions 2023":
+            _avg([v.score_regulatory for v in vendors]),
+        "CERT-In Directions 2022":
+            _avg([v.score_cybersecurity for v in vendors]),
+        "DPDP Act 2023":
+            _avg([v.score_data_privacy for v in vendors]),
+        "RBI Cybersecurity Framework 2023":
+            _avg([v.score_cybersecurity for v in vendors]),
+        "SEBI/MCA21":
+            _avg([v.score_financial_health for v in vendors]),
+    }
+
     for regulation, cfg in _REGULATION_WEIGHTS.items():
         triggers = trigger_counts[regulation]
-        new_score = max(0, cfg["base_score"] - triggers * cfg["penalty_per_trigger"])
+        # Start from real vendor dimension average, apply rule-trigger penalties
+        baseline  = reg_baselines.get(regulation, cfg["base_score"])
+        new_score = max(0, baseline - triggers * cfg["penalty_per_trigger"])
 
         if new_score >= 80:
             new_status = "compliant"
