@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -80,16 +80,45 @@ async def update_vendor(
 @router.post("/{vendor_id}/rescore", status_code=status.HTTP_202_ACCEPTED)
 async def trigger_rescore(
     vendor_id: str,
+    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
+    """
+    Trigger a full AI re-evaluation pipeline for this vendor.
+
+    - If Celery/Redis is available: queues as a Celery task (non-blocking).
+    - Otherwise: runs the scoring pipeline as a FastAPI BackgroundTask.
+
+    Always returns 202 Accepted immediately.
+    """
     vendor = await get_vendor_by_id(db, vendor_id)
     if vendor is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vendor not found")
-    from app.workers.score_tasks import rescore_vendor
 
-    rescore_vendor.delay(vendor_id)
-    return {"message": "Rescore queued", "vendorId": vendor_id}
+    celery_queued = False
+    try:
+        from kombu import Connection  # type: ignore[import]
+        from app.core.config import settings
+        broker_url = getattr(settings, "CELERY_BROKER_URL", "redis://localhost:6379/0")
+        # Fast probe — 1s timeout so we don't hang on missing Redis
+        with Connection(broker_url, connect_timeout=1) as conn:
+            conn.ensure_connection(max_retries=1, timeout=1)
+        from app.workers.score_tasks import rescore_vendor
+        rescore_vendor.delay(str(vendor_id))
+        celery_queued = True
+    except Exception:
+        pass  # Celery/Redis not available → fall through to background task
+
+    if not celery_queued:
+        from app.workers.score_tasks import _rescore_vendor_async
+        background_tasks.add_task(_rescore_vendor_async, str(vendor_id))
+
+    return {
+        "message": "Rescore queued via Celery" if celery_queued else "Rescore running in background",
+        "vendorId": str(vendor_id),
+        "mode": "celery" if celery_queued else "background",
+    }
 
 
 @router.post("/{vendor_id}/analyze", response_model=VendorAnalysisResponse)

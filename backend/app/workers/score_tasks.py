@@ -109,8 +109,9 @@ async def _rescore_vendor_async(vendor_id: str) -> None:
             for dim in dim_scores:
                 dim_scores[dim] = max(0, int(dim_scores[dim] * risk.multiplier))
 
-        # 5. Compute composite score
-        new_composite = compute_composite_score(**dim_scores)
+        # 5. Compute composite score (dim_scores may use camelCase from ML scorer)
+        from app.services.scoring_service import dimension_scores_to_kwargs
+        new_composite = compute_composite_score(**dimension_scores_to_kwargs(dim_scores))
         new_band = compute_risk_band(new_composite)
         old_composite = vendor.composite_score or 50
         old_band = vendor.risk_band or "stable"
