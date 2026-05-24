@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -E \"^Found|^app/api|app\\\\\\\\api\")",
+      "Bash(ls vitest*)",
+      "Bash(npm run test -- --reporter=verbose)",
+      "Bash(git add backend/tests/conftest.py)",
+      "Bash(git add src/test/components/RiskBadge.test.tsx)",
+      "Bash(git pull --rebase origin main)",
+      "Bash(git stash)",
+      "Bash(git stash pop)",
+      "Bash(git add src/App.tsx src/pages/Dashboard.tsx)",
+      "Bash(git stash drop)",
+      "Bash(gh run list --limit 5)",
+      "Bash(gh run watch 22816888344 --exit-status)",
+      "Bash(gh run view 22816888344 --log-failed)",
+      "Bash(git add backend/pyproject.toml)"
+    ]
+  }
+}
