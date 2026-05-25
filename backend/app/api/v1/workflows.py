@@ -106,3 +106,19 @@ async def update_workflow(
     await db.flush()
     await db.refresh(w)
     return workflow_to_response(w)
+
+
+@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_workflow(
+    workflow_id: str,
+    db: AsyncSession = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    result = await db.execute(select(WorkflowItem).where(WorkflowItem.id == workflow_id))
+    w = result.scalar_one_or_none()
+    if w is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow not found")
+
+    await db.delete(w)
+    await db.flush()
+    return None
