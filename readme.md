@@ -269,7 +269,7 @@ Team Name: **ARKA**
 For queries about this submission:
 
 - Team Name: ARKA
-- Institute: Somaiya Vidyavihar University - K J Somaiya School of Engineering
-- Email: [Add team email]
+- Institute: Fr Conceicao Rodrigues College of Engineering
+- Email: junaidmominofficial@gmail.com
 
 **iDEA 2.0 Phase 2 Submission**
