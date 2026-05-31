@@ -10,6 +10,11 @@ from app.workers.celery_app import celery_app
 logger = logging.getLogger(__name__)
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Normalize SQLite's timezone-naive datetime rows for UTC comparisons."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
 def _run_async(coro):
     """Run an async coroutine from a sync Celery task."""
     loop = asyncio.new_event_loop()
@@ -76,7 +81,7 @@ async def _rescore_vendor_async(vendor_id: str) -> None:
                 "parsed_severity": s.parsed_severity or 5,
                 "signal_type": s.signal_type or "UNKNOWN",
                 "summary": s.parsed_summary,
-                "days_ago": (datetime.now(timezone.utc) - s.created_at).days
+                "days_ago": (datetime.now(timezone.utc) - _as_utc(s.created_at)).days
                 if s.created_at else 0,
             }
             for s in signals

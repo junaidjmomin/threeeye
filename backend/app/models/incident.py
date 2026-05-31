@@ -69,5 +69,4 @@ class Incident(Base):
 
     __table_args__ = (
         Index("ix_incidents_vendor_state", "vendor_id", "state"),
-        Index("ix_incidents_created_at", "created_at"),
     )
