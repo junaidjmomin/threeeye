@@ -9,7 +9,7 @@ This project addresses the Union Bank of India problem statement **"Continuous V
 No public deployment is available yet. Run the application locally using the instructions below.
 
 - Live Demo: Not deployed
-- Demo Video: [Add pitch video URL]
+- Demo Video: https://www.youtube.com/watch?v=KPbLeUoKK7E
 
 ## Core Features
 
