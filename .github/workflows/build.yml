@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Image tag (default: git SHA)
+        description: 'Image tag (default: git SHA; first 8 characters are used)'
         required: false
 
 env:
@@ -34,9 +34,15 @@ jobs:
 
       - name: Compute image tag
         id: meta
+        env:
+          IMAGE_TAG_INPUT: ${{ inputs.tag || github.sha }}
         run: |
-          TAG=${{ github.event.inputs.tag || github.sha }}
-          echo "tag=${TAG::8}" >> "$GITHUB_OUTPUT"
+          TAG="${IMAGE_TAG_INPUT::8}"
+          if [[ ! "$TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,7}$ ]]; then
+            echo "::error::The image tag must start with a letter, digit, or underscore and contain only letters, digits, underscores, periods, or hyphens."
+            exit 1
+          fi
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build and push backend
         uses: docker/build-push-action@v5
@@ -68,9 +74,15 @@ jobs:
 
       - name: Compute image tag
         id: meta
+        env:
+          IMAGE_TAG_INPUT: ${{ inputs.tag || github.sha }}
         run: |
-          TAG=${{ github.event.inputs.tag || github.sha }}
-          echo "tag=${TAG::8}" >> "$GITHUB_OUTPUT"
+          TAG="${IMAGE_TAG_INPUT::8}"
+          if [[ ! "$TAG" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,7}$ ]]; then
+            echo "::error::The image tag must start with a letter, digit, or underscore and contain only letters, digits, underscores, periods, or hyphens."
+            exit 1
+          fi
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build and push frontend
         uses: docker/build-push-action@v5

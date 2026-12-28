@@ -19,7 +19,6 @@ from pydantic import BaseModel
 
 from app.core.dependencies import get_current_user
 from app.models.user import User
-
 from ml.predictive_failure.explainability import generate_risk_factors, generate_risk_narrative
 from ml.predictive_failure.feature_engineering import FEATURE_COLUMNS, engineer_single_vendor
 from ml.predictive_failure.predictor import predict
@@ -163,8 +162,8 @@ def _get_top_vendors_cached() -> list[dict]:
     results = []
     for v in _MOCK_VENDORS:
         pred = predict(v)
-        X_features = engineer_single_vendor(v)
-        engineered_dict = dict(zip(FEATURE_COLUMNS, X_features.iloc[0].tolist()))
+        x_features = engineer_single_vendor(v)
+        engineered_dict = dict(zip(FEATURE_COLUMNS, x_features.iloc[0].tolist()))
         risk_factors = generate_risk_factors(v, engineered_dict)
 
         results.append({
@@ -260,8 +259,8 @@ async def analyze_vendor(body: VendorAnalysisRequest, _user: User = Depends(get_
     vendor_name = vendor_dict.pop("vendor_name", "Unknown Vendor")
 
     pred = predict(vendor_dict)
-    X_features = engineer_single_vendor(vendor_dict)
-    engineered_dict = dict(zip(FEATURE_COLUMNS, X_features.iloc[0].tolist()))
+    x_features = engineer_single_vendor(vendor_dict)
+    engineered_dict = dict(zip(FEATURE_COLUMNS, x_features.iloc[0].tolist()))
     risk_factors = generate_risk_factors(vendor_dict, engineered_dict)
     narrative = generate_risk_narrative(vendor_name, pred["projected_risk_band"], risk_factors)
 

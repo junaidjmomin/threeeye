@@ -1,9 +1,22 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
-    alerts, audit, auth, compliance, consortium, dashboard,
-    digital_twin, ingest, predictive_risk, recommendations,
-    reports, risk_trends, signals, simulation, vendors, workflows,
+    alerts,
+    audit,
+    auth,
+    compliance,
+    consortium,
+    dashboard,
+    digital_twin,
+    ingest,
+    predictive_risk,
+    recommendations,
+    reports,
+    risk_trends,
+    signals,
+    simulation,
+    vendors,
+    workflows,
 )
 
 api_router = APIRouter(prefix="/api/v1")

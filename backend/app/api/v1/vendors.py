@@ -99,6 +99,7 @@ async def trigger_rescore(
     celery_queued = False
     try:
         from kombu import Connection  # type: ignore[import]
+
         from app.core.config import settings
         broker_url = getattr(settings, "CELERY_BROKER_URL", "redis://localhost:6379/0")
         # Fast probe — 1s timeout so we don't hang on missing Redis

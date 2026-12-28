@@ -7,10 +7,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # Ensure the backend root (parent of `app/`) is on sys.path so that
-# `services/` package imports work alongside `app/` imports.
-_backend_root = Path(__file__).resolve().parent.parent
-if str(_backend_root) not in sys.path:
-    sys.path.insert(0, str(_backend_root))
+# `services/` package imports work alongside `app/` imports. This must precede
+# route imports, which transitively import `services/`.
+if str(Path(__file__).resolve().parent.parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.api.v1.router import api_router
 from app.api.v1.websocket import router as ws_router
