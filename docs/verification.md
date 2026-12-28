@@ -74,6 +74,15 @@ parsing is not an image-build or deployment test. Publishing remains manual and
 requires owner-configured AWS/ECR access; the frontend Dockerfile is still missing.
 No image builds, pushes, deployment, or credential-dependent checks were run.
 
+## Verified CI Rerun
+
+After the lint repairs, [CI run 52351800286](https://github.com/junaidjmomin/threeeye/actions/runs/52351800286)
+passed both jobs: backend Ruff and **85 pytest tests**, plus frontend ESLint
+and **28 Vitest tests**. The separate [portfolio workflow](https://github.com/junaidjmomin/threeeye/actions/runs/52351800287)
+also passed its documentation/hygiene and production frontend checks.
+These results apply to code commit `2df4352`; image publishing and deployment
+remain manual, untested workflows.
+
 ## Bounded Backend Lint Repair
 
 All 13 findings were fixed within the six source files listed above. With Ruff
