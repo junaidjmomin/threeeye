@@ -12,9 +12,12 @@ venv/
 env/
 
 # Secrets — never commit real credentials
-backend/.env
-mcp-server/.env
-blockchain/.env
+.env
+.env.*
+*.env
+!.env.example
+!.env.*.example
+!*.env.example
 
 # Node
 node_modules/
@@ -30,3 +33,33 @@ blockchain/deployments.json
 .DS_Store
 *.log
 chat.txt
+
+# Local data, private state, caches, and test output
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key
+.mcp.json
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+coverage/
+htmlcov/
+playwright-report/
+test-results/
+.playwright/
+.chrome-profile/
+.browser-profile/
+browser-profiles/
+chrome-user-data/
+chrome-profile*/
+browser-profile*/
+user-data-dir/
+.cache/
+*.har
+*.trace
+*.tsbuildinfo

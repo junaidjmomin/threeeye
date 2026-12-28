@@ -1,10 +1,13 @@
 name: Deploy to EKS
 
 on:
-  workflow_run:
-    workflows: ["Build & Push Docker Images"]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm_deployment:
+        description: Explicitly authorize this unverified cloud deployment blueprint
+        required: true
+        type: boolean
+        default: false
 
 env:
   AWS_REGION: ap-south-1
@@ -16,7 +19,7 @@ jobs:
   deploy-staging:
     name: Deploy to Staging
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ inputs.confirm_deployment }}
     environment: staging
 
     steps:

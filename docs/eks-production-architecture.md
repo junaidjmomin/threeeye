@@ -1,8 +1,14 @@
 # Third Eye — AWS Mumbai EKS Production Architecture
 
 **Platform**: Third Eye — AI-Powered Continuous Vendor Risk Intelligence  
-**Deployment Region**: `ap-south-1` (Mumbai) — mandated by RBI data residency requirements  
+**Proposed Deployment Region**: `ap-south-1` (Mumbai); regulatory applicability requires independent review
 **Document Type**: Production Architecture Reference (Hackathon POC → Production Blueprint)
+
+> Historical design blueprint, not an implemented or verified production system.
+> No deployment, regulatory compliance, availability, isolation, backup recovery,
+> or security-control effectiveness is established by this document. Example
+> infrastructure and commands require review before use. See the current
+> [architecture](architecture.md) and [verification](verification.md) for actual scope.
 
 ---
 
