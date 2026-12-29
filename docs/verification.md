@@ -98,5 +98,5 @@ Service-free checks compiled all six files, compared normalized ASTs for the
 other five files, verified path-bootstrap behavior with three initial path
 states, and confirmed identical fallback-report output for 12 cases across all
 six report types. These checks do not import the application or replace pytest.
-Backend pytest remains pending GitHub CI; no databases, services, or providers
-were started locally.
+Backend pytest subsequently passed in the linked CI rerun (85 tests). No
+databases, services, or providers were started locally.
