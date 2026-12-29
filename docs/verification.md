@@ -50,8 +50,8 @@ not a successful rerun of the workflow changes.
 
 | Run | Observed result |
 | --- | --- |
-| [Legacy CI 52349494682](https://github.com/junaidjmomin/threeeye/actions/runs/52349494682) | Frontend ESLint and Vitest passed. Backend dependencies installed and PostgreSQL/Redis services started, but Ruff failed with 13 findings; pytest and coverage upload were skipped. |
-| [Build 52349493446](https://github.com/junaidjmomin/threeeye/actions/runs/52349493446) | Workflow rejected before any jobs ran. The unquoted input description contained `default: git SHA`, which is invalid YAML. |
+| [Legacy CI 52349494682](https://github.com/junaidjmomin/third-eye/actions/runs/52349494682) | Frontend ESLint and Vitest passed. Backend dependencies installed and PostgreSQL/Redis services started, but Ruff failed with 13 findings; pytest and coverage upload were skipped. |
+| [Build 52349493446](https://github.com/junaidjmomin/third-eye/actions/runs/52349493446) | Workflow rejected before any jobs ran. The unquoted input description contained `default: git SHA`, which is invalid YAML. |
 
 The Ruff findings were four `I001`, four `N806`, three `E402`, one `E501`, and
 one `F401`, across `app/api/v1/predictive_risk.py`, `app/api/v1/reports.py`,
@@ -76,9 +76,9 @@ No image builds, pushes, deployment, or credential-dependent checks were run.
 
 ## Verified CI Rerun
 
-After the lint repairs, [CI run 52351800286](https://github.com/junaidjmomin/threeeye/actions/runs/52351800286)
+After the lint repairs, [CI run 52351800286](https://github.com/junaidjmomin/third-eye/actions/runs/52351800286)
 passed both jobs: backend Ruff and **85 pytest tests**, plus frontend ESLint
-and **28 Vitest tests**. The separate [portfolio workflow](https://github.com/junaidjmomin/threeeye/actions/runs/52351800287)
+and **28 Vitest tests**. The separate [portfolio workflow](https://github.com/junaidjmomin/third-eye/actions/runs/52351800287)
 also passed its documentation/hygiene and production frontend checks.
 These results apply to code commit `2df4352`; image publishing and deployment
 remain manual, untested workflows.

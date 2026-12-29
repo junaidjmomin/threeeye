@@ -20,12 +20,11 @@ notices, including the landing footer, remain.
 
 ## License Boundaries
 
-No root or frontend `LICENSE`/`COPYING` file was present in the inspected
-snapshots. No new license is assigned. Dependency licenses remain with their
-respective owners; source availability alone does not grant unrestricted reuse.
-
-ARKA team credit and upstream source notices must not be interpreted as a license
-grant. Third-party dependencies and components remain subject to their own terms.
+Original project code is covered by the root [MIT License](../LICENSE), except
+files and components that carry separate license terms. Original ARKA team
+credits, contributor copyrights and upstream notices are preserved.
+Third-party dependencies, scaffold components and assets remain subject to
+their own licenses; the root license does not replace those terms.
 
 ## Evidence and Scope
 

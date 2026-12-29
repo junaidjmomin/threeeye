@@ -38,8 +38,8 @@ Use Python 3.11+ and Node.js 20+. The frontend-only preview needs no credentials
 database, paid API, or blockchain connection:
 
 ```bash
-git clone https://github.com/junaidjmomin/threeeye.git
-cd threeeye/vendor-guardian
+git clone https://github.com/junaidjmomin/third-eye.git
+cd third-eye/vendor-guardian
 npm ci
 npm run dev -- --host 127.0.0.1
 ```
@@ -108,6 +108,6 @@ Original submission contact: junaidmominofficial@gmail.com.
 The original [demo video](https://www.youtube.com/watch?v=KPbLeUoKK7E) is retained
 as a historical submission reference, not evidence of current deployment.
 
-No root or frontend license file was present in the inspected snapshots. This
-repository does not grant a new license or transfer authorship; see
-[provenance](docs/provenance.md).
+Original project code is licensed under the [MIT License](LICENSE), unless a
+file or component states otherwise. ARKA contributor credits and third-party
+notices remain intact; see [provenance](docs/provenance.md).
